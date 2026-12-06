@@ -212,6 +212,29 @@
     return Object.assign({ q: N + ' × ' + t + ' = ?', unit: '', steps }, exact(r, 1e-6));
   }
 
+  const TABLE_TRICK = {
+    2: 'double it', 3: 'double it, then add the number once more', 4: 'double it twice',
+    5: '× 10, then halve', 6: '× 5, then add the number once more', 7: '× 5 plus × 2',
+    8: 'double it three times', 9: '× 10, then subtract the number', 10: 'add a zero',
+    11: '× 10, then add the number', 12: '× 10 plus × 2',
+  };
+  const trick = (a) => TABLE_TRICK[a] || ('× 10 plus × ' + (a - 10));
+  function gTables(c) {
+    const tables = c.tables && c.tables.length ? c.tables : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const a = pick(tables), maxB = [10, 12, 15][c.diff];
+    const b = ri(2, maxB), prod = a * b, r = Math.random(), steps = [];
+    const show = Math.random() < 0.5 ? a + ' × ' + b : b + ' × ' + a;
+    steps.push('Table of ' + a + ': ' + a + ' × ' + b + ' = ' + B(prod));
+    steps.push('Trick for × ' + a + ': ' + trick(a));
+    if (c.diff === 0 || r < 0.6) return Object.assign({ q: show + ' = ?', unit: '', steps }, exact(prod));
+    if (r < 0.85) {
+      steps[0] = a + ' × ' + B(b) + ' = ' + prod;
+      return Object.assign({ q: a + ' × ? = ' + prod, unit: '', steps }, exact(b));
+    }
+    steps[0] = a + ' × ' + B(b) + ' = ' + prod + ' → ' + prod + ' ÷ ' + a + ' = ' + B(b);
+    return Object.assign({ q: prod + ' ÷ ' + a + ' = ?', unit: '', steps }, exact(b));
+  }
+
   function gTime(c) {
     const t = pick(['m2h', 'h2m', 'eta', 'sum', 'm2h', 'eta']);
     const steps = [];
@@ -489,6 +512,7 @@
   }
 
   const TOPICS = [
+    { id: 'tables', name: 'Times tables', group: 'Basic', gen: gTables, tip: '×4 double twice · ×5 = ×10 ÷ 2 · ×6 = ×5 + n · ×7 = ×5 + ×2 · ×8 double 3× · ×9 = ×10 − n · ×12 = ×10 + ×2.' },
     { id: 'add', name: 'Addition', group: 'Basic', gen: gAdd, tip: 'Add left to right, or round one number and compensate (e.g. + 298 = + 300 − 2).' },
     { id: 'sub', name: 'Subtraction', group: 'Basic', gen: gSub, tip: 'Round and compensate. 1000 − x: every digit to 9, the last one to 10.' },
     { id: 'mul', name: 'Multiplication', group: 'Basic', gen: gMul, tip: '×11 spread digits · ×5 = ×10÷2 · ×9 = ×10−n · ×25 = ×100÷4 · n5² = n(n+1)|25 · (a−b)(a+b) = a²−b².' },

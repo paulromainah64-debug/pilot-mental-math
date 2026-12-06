@@ -1,5 +1,5 @@
 // Offline cache for Pilot Mental Math. Bump VERSION when files change.
-const VERSION = 'pmm-v2';
+const VERSION = 'pmm-v3';
 const FILES = ['./', 'index.html', 'gen.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

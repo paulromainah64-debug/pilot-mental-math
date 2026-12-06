@@ -20,7 +20,7 @@
   const firstPresetRun = !load('presetSelected', false);
   if (firstPresetRun) save('presetSelected', true);
   let settings = Object.assign({
-    mode: 'practice', len: 20, qt: 20, sprint: 120, diff: 1,
+    mode: 'practice', len: 20, qt: 20, sprint: 120, diff: 1, tables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     topics: TOPICS.map((t) => t.id), ac: 'default', theme: 'dark',
   }, load('settings', {}));
   if (firstPresetRun && profiles.some((p) => p.id === 'pmentor')) { settings.ac = 'pmentor'; save('settings', settings); }
@@ -91,6 +91,7 @@
       };
     });
     $('topicCount').textContent = '(' + settings.topics.length + ' selected)';
+    renderTables();
     $('startBtn').disabled = settings.topics.length === 0;
     $('startBtn').style.opacity = settings.topics.length ? 1 : 0.5;
   }
@@ -112,15 +113,16 @@
 
   function ctx() {
     const P = settings.ac === 'random' ? null : profiles.find((p) => p.id === settings.ac) || null;
-    return { diff: settings.diff, P };
+    return { diff: settings.diff, P, tables: settings.tables };
   }
 
+  // topics: optional list for this session only (home selection is kept)
   function startSession(topics) {
-    if (topics) settings.topics = topics;
-    if (!settings.topics.length) return;
+    const list = (topics && topics.length ? topics : settings.topics).slice();
+    if (!list.length) return;
     S = {
       mode: settings.mode, total: settings.mode === 'sprint' ? 0 : settings.len, qt: settings.qt,
-      sprint: settings.sprint, topics: settings.topics.slice(), i: 0, score: 0, streak: 0, bestStreak: 0,
+      sprint: settings.sprint, topics: list, i: 0, score: 0, streak: 0, bestStreak: 0,
       log: [], recent: [], lastTopic: null, start: performance.now(), over: false,
     };
     S.sprintEnd = S.start + S.sprint * 1000;
@@ -308,8 +310,39 @@
     $('missTopicsBtn').classList.toggle('hide', !S.missTopics.length);
     show('results');
   }
-  $('againBtn').onclick = () => startSession();
-  $('missTopicsBtn').onclick = () => { if (S && S.missTopics.length) { save('settings', Object.assign(settings, { topics: S.missTopics })); startSession(); } };
+  $('againBtn').onclick = () => startSession(S && S.topics);
+  $('missTopicsBtn').onclick = () => { if (S && S.missTopics.length) startSession(S.missTopics); };
+
+  // ---------- times tables ----------
+  const ALL_TABLES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+  let viewTables = false;
+  function renderTables() {
+    $('tabChips').innerHTML = ALL_TABLES.map((n) => '<button class="chip' + (settings.tables.includes(n) ? ' on' : '') + '" data-tab="' + n + '">× ' + n + '</button>').join('');
+    $('tabChips').querySelectorAll('[data-tab]').forEach((b) => {
+      b.onclick = () => {
+        const n = +b.dataset.tab, i = settings.tables.indexOf(n);
+        if (i >= 0) settings.tables.splice(i, 1); else settings.tables.push(n);
+        settings.tables.sort((x, y) => x - y); save('settings', settings); renderTables();
+      };
+    });
+    const ok = settings.tables.length > 0;
+    $('tabStart').disabled = !ok; $('tabStart').style.opacity = ok ? 1 : 0.5;
+    $('tabView').textContent = viewTables ? 'Hide tables' : 'Show tables';
+    $('tabGrid').classList.toggle('hide', !viewTables);
+    if (viewTables) {
+      const maxB = [10, 12, 15][settings.diff];
+      $('tabGrid').innerHTML = settings.tables.map((n) => '<div class="tcol"><div class="th">× ' + n + '</div>' +
+        Array.from({ length: maxB }, (_, k) => '<div>' + n + ' × ' + (k + 1) + ' = <b>' + n * (k + 1) + '</b></div>').join('') + '</div>').join('') ||
+        '<span class="muted small">Select at least one table.</span>';
+    }
+  }
+  const setTables = (l) => { settings.tables = l; save('settings', settings); renderTables(); };
+  $('tab2_10').onclick = () => setTables([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  $('tab2_12').onclick = () => setTables([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  $('tabHard').onclick = () => setTables([6, 7, 8, 9, 12]);
+  $('tabAll').onclick = () => setTables(ALL_TABLES.slice());
+  $('tabView').onclick = () => { viewTables = !viewTables; renderTables(); };
+  $('tabStart').onclick = () => startSession(['tables']);
 
   // ---------- aircraft ----------
   let editing = null;
@@ -386,6 +419,7 @@
 
   // ---------- init ----------
   settings.topics = settings.topics.filter((id) => TOPICS.some((t) => t.id === id));
+  if (!Array.isArray(settings.tables)) settings.tables = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   applyTheme();
   show('home');
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

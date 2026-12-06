@@ -449,7 +449,7 @@
     if (t === 'rwy') {
       const n = ri(1, 36), r = n > 18 ? n - 18 : n + 18;
       steps.push('Runway numbers: ± 18 → ' + String(n).padStart(2, '0') + (n > 18 ? ' − 18' : ' + 18') + ' = ' + B(String(r).padStart(2, '0')));
-      return Object.assign({ q: 'Runway ' + B(String(n).padStart(2, '0')) + '. Number of the opposite runway?', unit: '', steps }, exact(r));
+      return Object.assign({ q: 'Runway ' + B(String(n).padStart(2, '0')) + '. Number of the opposite runway?', unit: '', steps, strict: true }, exact(r));
     }
     if (t === 'turn') {
       const h = H(), d = step * ri(Math.ceil(20 / step), Math.floor(170 / step)), right = Math.random() < 0.5;
@@ -715,6 +715,25 @@
     return o;
   }
 
+  // Wider accepted range for aviation / planning answers.
+  // level: 'precise' (unchanged), 'relaxed' (default) or 'wide' (twice relaxed).
+  const MARGIN = {            // [relative, absolute] per unit, for 'relaxed'
+    'kt': [0.07, 5], 'min': [0.08, 3], 'NM': [0.08, 2], 'ft': [0.08, 100], 'ft/min': [0.08, 50],
+    '°': [0, 3], '°C': [0, 2], 'h': [0.08, 0.1], 's': [0.08, 5], '%': [0.08, 0.5], 'min/NM': [0.05, 0.05],
+    'hPa': [0.08, 1], '': [0.08, 0.5],
+  };
+  function widen(o, level) {
+    if (!o || o.strict || level === 'precise') return o;
+    const k = level === 'wide' ? 2 : 1;
+    const [rel, abs] = MARGIN[o.unit] || [0.08, 1];
+    const pad = Math.max(Math.abs(o.ans) * rel * k, abs * k);
+    if (o.angle) { const tol = Math.max(o.hi - o.ans, pad); o.lo = o.ans - tol; o.hi = o.ans + tol; return o; }
+    o.lo = Math.min(o.lo, o.ans - pad); o.hi = Math.max(o.hi, o.ans + pad);
+    if (o.rule !== undefined) { o.lo = Math.min(o.lo, o.rule - pad); o.hi = Math.max(o.hi, o.rule + pad); }
+    if (o.lo < 0 && o.ans >= 0 && ['kt', 'min', 'NM', 'h', 's', 'L', 'USG', 'kg', 'lb'].includes(o.unit)) o.lo = 0;
+    return o;
+  }
+
   function check(o, raw) {
     if (raw === '' || raw === null || raw === undefined) return false;
     const v = parseFloat(String(raw).replace(',', '.'));
@@ -726,5 +745,5 @@
     return v >= o.lo && v <= o.hi;
   }
 
-  g.PMM = { TOPICS, generate, check, fmt, hdg };
+  g.PMM = { TOPICS, generate, check, widen, fmt, hdg };
 })(typeof window !== 'undefined' ? window : globalThis);

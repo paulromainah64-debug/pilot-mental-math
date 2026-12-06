@@ -17,6 +17,7 @@ Quick mental-math drills for pilots, made for a phone or tablet in the cockpit.
   - **Sprint:** as many correct answers as you can in 1, 2, 3 or 5 minutes. Your best score is saved.
 - **Three difficulty levels:** Easy, Normal and Hard.
 - **Aircraft profiles:** enter your aircraft's cruise TAS, approach speed, fuel flow, fuel unit, usable fuel and final reserve. Speed, fuel, descent, drift and turn questions then use those numbers. You can also choose random values.
+- **Answer margin for aviation and planning:** Precise, Relaxed (default, about ±8 %: ±5 kt, ±3 min, ±2 NM, ±100 ft, ±3°) or Wide (double). Basic maths stays exact.
 - **Rule-of-thumb answers are accepted:** you don't need the exact value. After each answer, the app shows the quick method and the exact result.
 - **Stats:** accuracy and average time for each topic, plus a "Weak spots" button that selects your 3 weakest topics.
 - **Times tables section:** choose which tables to revise (2 to 20, or the hard ones: 6, 7, 8, 9, 12), view them, and drill products, missing factors and division facts.

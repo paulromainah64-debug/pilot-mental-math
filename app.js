@@ -1,7 +1,7 @@
 /* Pilot Mental Math — app logic */
 (function () {
   'use strict';
-  const { TOPICS, generate, check, fmt, hdg } = window.PMM;
+  const { TOPICS, generate, check, widen, fmt, hdg } = window.PMM;
   const $ = (id) => document.getElementById(id);
   const KEY = 'pmm.v1.';
 
@@ -20,7 +20,7 @@
   const firstPresetRun = !load('presetSelected', false);
   if (firstPresetRun) save('presetSelected', true);
   let settings = Object.assign({
-    mode: 'practice', len: 20, qt: 20, sprint: 120, diff: 1, tables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    mode: 'practice', len: 20, qt: 20, sprint: 120, diff: 1, margin: 'relaxed', tables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     topics: TOPICS.map((t) => t.id), ac: 'default', theme: 'dark',
   }, load('settings', {}));
   if (firstPresetRun && profiles.some((p) => p.id === 'pmentor')) { settings.ac = 'pmentor'; save('settings', settings); }
@@ -67,7 +67,7 @@
   };
   function accOf(id) { const s = stats[id]; return s && s.n ? Math.round((100 * s.ok) / s.n) : null; }
   function renderHome() {
-    seg('modeSeg', 'mode'); seg('lenSeg', 'len', true); seg('qtSeg', 'qt', true); seg('spSeg', 'sprint', true); seg('diffSeg', 'diff', true);
+    seg('modeSeg', 'mode'); seg('lenSeg', 'len', true); seg('qtSeg', 'qt', true); seg('spSeg', 'sprint', true); seg('diffSeg', 'diff', true); seg('marginSeg', 'margin');
     $('modeHelp').textContent = MODE_HELP[settings.mode];
     $('optLen').classList.toggle('hide', settings.mode === 'sprint');
     $('optQT').classList.toggle('hide', settings.mode !== 'timed');
@@ -139,6 +139,7 @@
       let t = S.topics[Math.floor(Math.random() * S.topics.length)];
       if (S.topics.length > 1 && t === S.lastTopic && Math.random() < 0.5) t = S.topics[Math.floor(Math.random() * S.topics.length)];
       o = generate(t, ctx());
+      if (TOPICS.find((x) => x.id === o.topic).group !== 'Basic') widen(o, settings.margin);
       tries++;
     } while (S.recent.includes(o.q) && tries < 12);
     S.recent.push(o.q); if (S.recent.length > 40) S.recent.shift();

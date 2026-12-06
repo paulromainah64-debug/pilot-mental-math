@@ -141,6 +141,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="lbl">Difficulty</div>
     <div class="seg" id="diffSeg"><button data-v="0">Easy</button><button data-v="1">Normal</button><button data-v="2">Hard</button></div>
 
+    <div class="lbl">Answer margin (aviation &amp; planning)</div>
+    <div class="seg" id="marginSeg"><button data-v="precise">Precise</button><button data-v="relaxed">Relaxed</button><button data-v="wide">Wide</button></div>
+    <div class="small muted" style="margin-top:6px">Relaxed ≈ ±8 % (±5 kt, ±3 min, ±2 NM, ±100 ft, ±3°). Wide doubles it. Basic maths stays exact.</div>
+
     <div class="lbl">Aircraft (used for speeds &amp; fuel)</div>
     <div class="row">
       <select id="acSel" style="flex:1"></select>
@@ -279,7 +283,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </section>
 
 </div>
-<script src="gen.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="gen.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

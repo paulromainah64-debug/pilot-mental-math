@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pilot Mental Math</title>
+<meta name="description" content="Quick mental math drills for pilots: basic arithmetic, conversions, fuel, descent, 1 in 60, wind components. Works offline.">
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#0f1720;--card:#17212c;--card2:#1e2a37;--line:#2b3a4a;--text:#e6edf3;--mute:#8fa3b8;--acc:#4cc2ff;--acc2:#1f6fa3;--ok:#3ecf8e;--bad:#ff6b6b;--warn:#ffc857;--key:#223142;--keyt:#e6edf3}
+[data-theme=day]{--bg:#f3f6f9;--card:#ffffff;--card2:#eef3f8;--line:#d4dde7;--text:#14212e;--mute:#5b6b7c;--acc:#0a6fb3;--acc2:#cfe6f7;--ok:#178a57;--bad:#c93636;--warn:#a86b00;--key:#e7eef5;--keyt:#14212e}
+[data-theme=night]{--bg:#000;--card:#120404;--card2:#1a0606;--line:#3a1010;--text:#ff5c5c;--mute:#a33a3a;--acc:#ff3b3b;--acc2:#5a1414;--ok:#ff8a8a;--bad:#ff2020;--warn:#ff7070;--key:#1d0707;--keyt:#ff5c5c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:1.35rem;margin:0}
+h2{font-size:1.05rem;margin:18px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.top{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:6px}
+.top .btns{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:42px}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#04121d;font-weight:700}
+[data-theme=night] .btn.primary{color:#000}
+.btn.big{width:100%;padding:16px;font-size:1.15rem;border-radius:14px}
+.btn.small{min-height:34px;padding:5px 10px;font-size:.9rem}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.seg{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 6px;min-height:40px;color:var(--mute);font-weight:600}
+.seg button.on{background:var(--acc);color:#04121d}
+[data-theme=night] .seg button.on{color:#000}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lbl{color:var(--mute);font-size:.88rem;margin:10px 0 5px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:8px 13px;font-size:.92rem;color:var(--mute)}
+.chip.on{border-color:var(--acc);color:var(--text);background:var(--acc2)}
+.chip .acc{font-size:.75rem;opacity:.8;margin-left:4px}
+select,input[type=text],input[type=number]{font:inherit;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px;width:100%}
+.muted{color:var(--mute)}
+.small{font-size:.85rem}
+.note{font-size:.82rem;color:var(--mute);margin-top:12px}
+.hide{display:none!important}
+/* quiz */
+.qbar{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.stat{font-weight:700;font-variant-numeric:tabular-nums}
+.tbar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.tbar i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left;transition:background .3s}
+.tbar.low i{background:var(--bad)}
+.topicl{font-size:.8rem;color:var(--mute);text-transform:uppercase;letter-spacing:.07em}
+.qtext{font-size:1.3rem;line-height:1.45;margin:8px 0 12px;min-height:3.2em}
+.qtext b{color:var(--acc)}
+.qtext small{color:var(--mute);font-size:.8rem}
+.ac{display:inline-block;font-size:.75rem;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mute);vertical-align:middle}
+.ansbox{display:flex;align-items:center;gap:8px;background:var(--card2);border:2px solid var(--line);border-radius:12px;padding:10px 14px;font-size:1.7rem;font-variant-numeric:tabular-nums;min-height:62px}
+.ansbox.ok{border-color:var(--ok)} .ansbox.bad{border-color:var(--bad)}
+.ansbox .v{flex:1;min-width:0;overflow:hidden}
+.ansbox .v:empty::before{content:"type your answer";color:var(--mute);font-size:1rem}
+.ansbox .u{color:var(--mute);font-size:1rem}
+.fb{margin-top:10px;border-radius:12px;padding:10px 12px;background:var(--card2);border-left:4px solid var(--line);font-size:.95rem}
+.fb.ok{border-left-color:var(--ok)} .fb.bad{border-left-color:var(--bad)}
+.fb .h{font-weight:800;font-size:1.05rem}
+.fb.ok .h{color:var(--ok)} .fb.bad .h{color:var(--bad)}
+.fb ul{margin:6px 0 0;padding-left:18px} .fb li{margin:2px 0}
+.fb b{color:var(--acc)}
+.tip{margin-top:10px;font-size:.92rem;background:var(--card2);border:1px dashed var(--line);border-radius:10px;padding:8px 10px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;user-select:none}
+.keys button{background:var(--key);color:var(--keyt);border:1px solid var(--line);border-radius:12px;font-size:1.45rem;min-height:58px;font-weight:600;touch-action:manipulation}
+.keys button:active{filter:brightness(1.3)}
+.keys .ok{background:var(--acc);color:#04121d;grid-row:span 2;font-size:1.2rem}
+[data-theme=night] .keys .ok{color:#000}
+.keys .fn{font-size:1rem;color:var(--mute)}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions .btn{flex:1}
+/* results & stats */
+.big-n{font-size:2.6rem;font-weight:800;line-height:1}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600;font-size:.82rem}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:6px;background:var(--card2);border-radius:9px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.miss{border-top:1px solid var(--line);padding:8px 0;font-size:.92rem}
+.miss .q b{color:var(--acc)}
+.pf{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pf label{font-size:.85rem;color:var(--mute);display:block}
+.cheat dt{font-weight:700;margin-top:10px}
+.cheat dd{margin:3px 0 0;color:var(--mute)}
+.flash{animation:fl .35s}
+@keyframes fl{0%{transform:scale(1.03)}100%{transform:none}}
+@media (max-width:420px){.qtext{font-size:1.15rem}.keys button{min-height:54px}.pf{grid-template-columns:1fr}}
+@media (min-width:700px) and (orientation:landscape){#quiz .layout{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}.keys{margin-top:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HOME -->
+<section id="home">
+  <div class="top">
+    <h1>✈︎ Pilot Mental Math</h1>
+    <div class="btns">
+      <button class="btn small" data-go="cheat">Cheat sheet</button>
+      <button class="btn small" data-go="stats">Stats</button>
+      <button class="btn small" id="themeBtn" title="Theme">◐</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl" style="margin-top:0">Mode</div>
+    <div class="seg" id="modeSeg">
+      <button data-v="practice">Practice</button>
+      <button data-v="timed">Timed</button>
+      <button data-v="sprint">Sprint</button>
+    </div>
+    <div class="small muted" id="modeHelp" style="margin-top:6px"></div>
+
+    <div id="optLen">
+      <div class="lbl">Questions per session</div>
+      <div class="seg" id="lenSeg"><button data-v="10">10</button><button data-v="20">20</button><button data-v="50">50</button><button data-v="0">∞</button></div>
+    </div>
+    <div id="optQT">
+      <div class="lbl">Seconds per question</div>
+      <div class="seg" id="qtSeg"><button data-v="8">8</button><button data-v="12">12</button><button data-v="20">20</button><button data-v="30">30</button><button data-v="45">45</button></div>
+    </div>
+    <div id="optSprint">
+      <div class="lbl">Sprint duration</div>
+      <div class="seg" id="spSeg"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="180">3 min</button><button data-v="300">5 min</button></div>
+    </div>
+
+    <div class="lbl">Difficulty</div>
+    <div class="seg" id="diffSeg"><button data-v="0">Easy</button><button data-v="1">Normal</button><button data-v="2">Hard</button></div>
+
+    <div class="lbl">Aircraft (used for speeds &amp; fuel)</div>
+    <div class="row">
+      <select id="acSel" style="flex:1"></select>
+      <button class="btn small" data-go="aircraft">Edit</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="lbl" style="margin:0">Topics <span id="topicCount" class="muted"></span></div>
+      <div class="row" style="gap:6px">
+        <button class="btn small" id="selAll">All</button>
+        <button class="btn small" id="selNone">None</button>
+        <button class="btn small" id="selWeak" title="Your 3 weakest topics">Weak spots</button>
+      </div>
+    </div>
+    <div class="lbl">Basic maths <button class="btn small" data-grp="Basic" style="min-height:26px;padding:1px 8px">only</button></div>
+    <div class="chips" id="chipsBasic"></div>
+    <div class="lbl">Aviation <button class="btn small" data-grp="Aviation" style="min-height:26px;padding:1px 8px">only</button></div>
+    <div class="chips" id="chipsAviation"></div>
+    <div class="small muted" id="weakMsg" style="margin-top:8px"></div>
+  </div>
+
+  <button class="btn primary big" id="startBtn">Start</button>
+  <p class="note">Fly the aircraft first. Train when workload allows (cruise, autopilot, or as a passenger). Answers within a sensible rule-of-thumb range are accepted. Works offline once loaded.</p>
+</section>
+
+<!-- QUIZ -->
+<section id="quiz" class="hide">
+  <div class="qbar">
+    <button class="btn small" id="quitBtn">✕ End</button>
+    <span class="stat" id="qProg"></span>
+    <span class="stat"><span id="qScore">0</span> ✓ · 🔥<span id="qStreak">0</span></span>
+  </div>
+  <div class="tbar" id="tbar"><i id="tfill"></i></div>
+  <div class="layout">
+    <div>
+      <div class="topicl" id="qTopic"></div>
+      <div class="qtext" id="qText"></div>
+      <div class="ansbox" id="ansBox"><span class="v" id="ansV"></span><span class="u" id="ansU"></span></div>
+      <div id="tipBox" class="tip hide"></div>
+      <div id="fb" class="fb hide"></div>
+      <div class="actions">
+        <button class="btn" id="hintBtn">💡 Hint</button>
+        <button class="btn" id="skipBtn">Skip</button>
+      </div>
+    </div>
+    <div class="keys" id="keys">
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="del" class="fn">⌫</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="clr" class="fn">C</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="ok" class="ok" id="okKey">OK</button>
+      <button data-k="-">±</button><button data-k="0">0</button><button data-k=".">.</button>
+    </div>
+  </div>
+</section>
+
+<!-- RESULTS -->
+<section id="results" class="hide">
+  <div class="top"><h1>Session results</h1></div>
+  <div class="card grid3">
+    <div><div class="big-n" id="rScore"></div><div class="muted small">correct</div></div>
+    <div><div class="big-n" id="rAcc"></div><div class="muted small">accuracy</div></div>
+    <div><div class="big-n" id="rTime"></div><div class="muted small">avg time</div></div>
+  </div>
+  <div class="small muted" id="rBest" style="text-align:center"></div>
+  <div class="card"><table id="rTable"></table></div>
+  <div class="card" id="rMissCard"><h2 style="margin-top:0">Review your misses</h2><div id="rMiss"></div></div>
+  <div class="actions">
+    <button class="btn primary" id="againBtn">Again</button>
+    <button class="btn" id="missTopicsBtn">Train missed topics</button>
+    <button class="btn" data-go="home">Home</button>
+  </div>
+</section>
+
+<!-- AIRCRAFT -->
+<section id="aircraft" class="hide">
+  <div class="top"><h1>Aircraft profiles</h1><button class="btn small" data-go="home">Done</button></div>
+  <p class="small muted">Questions on time/distance, fuel, descent, drift and turns use the selected aircraft's numbers. Choose “Random values” on the home screen for variety.</p>
+  <div id="acList"></div>
+  <div class="card" id="acForm">
+    <h2 style="margin-top:0" id="acFormTitle">New aircraft</h2>
+    <div class="pf">
+      <div style="grid-column:1/-1"><label>Name / type</label><input type="text" id="f_name" placeholder="e.g. DR400-120 F-GXXX"></div>
+      <div><label>Cruise TAS (kt)</label><input type="number" id="f_cruise" inputmode="numeric"></div>
+      <div><label>Approach speed (kt)</label><input type="number" id="f_approach" inputmode="numeric"></div>
+      <div><label>Fuel flow (per hour)</label><input type="number" id="f_flow" inputmode="decimal"></div>
+      <div><label>Fuel unit</label><select id="f_unit"><option>L</option><option>USG</option><option>kg</option></select></div>
+      <div><label>Usable fuel</label><input type="number" id="f_usable" inputmode="numeric"></div>
+      <div><label>Final reserve (min)</label><input type="number" id="f_res" inputmode="numeric"></div>
+    </div>
+    <div class="actions"><button class="btn primary" id="acSave">Save</button><button class="btn" id="acNew">Clear form</button></div>
+    <div class="small muted" id="acMsg"></div>
+  </div>
+</section>
+
+<!-- STATS -->
+<section id="stats" class="hide">
+  <div class="top"><h1>Your stats</h1><button class="btn small" data-go="home">Done</button></div>
+  <div class="card"><table id="sTable"></table></div>
+  <div class="card" id="sBest"></div>
+  <button class="btn danger" id="resetStats">Reset all stats</button>
+</section>
+
+<!-- CHEAT SHEET -->
+<section id="cheat" class="hide">
+  <div class="top"><h1>Cheat sheet</h1><button class="btn small" data-go="home">Done</button></div>
+  <div class="card cheat"><dl id="cheatList"></dl></div>
+  <div class="card cheat"><dl>
+    <dt>Key numbers</dt>
+    <dd>1 NM ≈ 6 000 ft ≈ 1 852 m · 1 % ≈ 60 ft/NM · 5 % ≈ 3° ≈ 300 ft/NM</dd>
+    <dd>1 m/s ≈ 200 ft/min ≈ 2 kt ≈ 4 km/h · 1 inHg ≈ 34 hPa · 1 hPa ≈ 28 ft</dd>
+    <dd>AVGAS 100LL: 1 L ≈ 0.72 kg, 1 kg ≈ 1.39 L · Jet A1: 1 L ≈ 0.80 kg</dd>
+    <dd>Fb: 60 kt → 1 · 80 → 0.75 · 90 → 0.67 · 100 → 0.6 · 120 → 0.5 · 150 → 0.4 · 180 → 0.33</dd>
+  </dl></div>
+</section>
+
+</div>
+<script src="gen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

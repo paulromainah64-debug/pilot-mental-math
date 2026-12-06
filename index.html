@@ -221,10 +221,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="pf">
       <div style="grid-column:1/-1"><label>Name / type</label><input type="text" id="f_name" placeholder="e.g. DR400-120 F-GXXX"></div>
       <div><label>Cruise TAS (kt)</label><input type="number" id="f_cruise" inputmode="numeric"></div>
-      <div><label>Approach speed (kt)</label><input type="number" id="f_approach" inputmode="numeric"></div>
+      <div><label>Climb speed (kt, optional)</label><input type="number" id="f_climb" inputmode="numeric"></div>
+      <div><label>Approach speed(s) (kt, e.g. 80, 65, 60)</label><input type="text" id="f_approach" inputmode="decimal"></div>
       <div><label>Fuel flow (per hour)</label><input type="number" id="f_flow" inputmode="decimal"></div>
       <div><label>Fuel unit</label><select id="f_unit"><option>L</option><option>USG</option><option>kg</option></select></div>
-      <div><label>Usable fuel</label><input type="number" id="f_usable" inputmode="numeric"></div>
+      <div><label>Usable fuel (optional)</label><input type="number" id="f_usable" inputmode="numeric"></div>
       <div><label>Final reserve (min)</label><input type="number" id="f_res" inputmode="numeric"></div>
     </div>
     <div class="actions"><button class="btn primary" id="acSave">Save</button><button class="btn" id="acNew">Clear form</button></div>

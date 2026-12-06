@@ -37,11 +37,15 @@
   // ctx = { diff: 0|1|2, P: aircraft profile or null }
   const SPEEDS = [80, 90, 100, 110, 120, 140, 150, 180];
   const cruise = (c) => (c.P ? c.P.cruise : pick(SPEEDS));
-  const appr = (c) => (c.P ? c.P.approach : pick([65, 70, 75, 80, 90, 100, 120, 140]));
+  const apprList = (c) => (c.P ? (c.P.approaches && c.P.approaches.length ? c.P.approaches : [c.P.approach]) : [65, 70, 75, 80, 90, 100, 120, 140]);
+  const appr = (c) => pick(apprList(c));
+  const climbS = (c) => (c.P && c.P.climb ? c.P.climb : pick([65, 70, 75, 80, 90, 100]));
+  // any speed of the aircraft (cruise most often)
+  const anyS = (c) => (c.P ? pick([c.P.cruise, c.P.cruise, climbS(c), appr(c)]) : pick(SPEEDS));
   const acTag = (c) => (c.P ? '<span class="ac">' + escapeHtml(c.P.name) + '</span> ' : '');
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
   function fuel(c) {
-    if (c.P) return { F: c.P.fuelFlow, U: c.P.fuelUnit, usable: c.P.usable, res: c.P.reserveMin };
+    if (c.P) return { F: c.P.fuelFlow, U: c.P.fuelUnit, usable: c.P.usable || c.P.fuelFlow * 5, res: c.P.reserveMin || 30 };
     const U = pick(['L', 'L', 'USG', 'kg']);
     const F = U === 'L' ? pick([20, 24, 25, 30, 35, 36, 40, 45, 60]) : U === 'USG' ? pick([6, 8, 9, 10, 12, 14, 15]) : pick([20, 25, 30, 40, 50, 60]);
     return { F, U, usable: F * pick([4, 5, 6]), res: pick([30, 45]) };
@@ -270,7 +274,7 @@
 
   function gTsd(c) {
     const t = pick(['fb', 'time', 'time', 'dist', 'gs', 'wind']);
-    const V = t === 'fb' ? (c.P ? pick([c.P.cruise, c.P.approach, pick(SPEEDS)]) : pick([60, 80, 90, 100, 120, 150, 180, 240])) : cruise(c);
+    const V = t === 'fb' ? (c.P ? pick([c.P.cruise, climbS(c), appr(c), pick(SPEEDS)]) : pick([60, 80, 90, 100, 120, 150, 180, 240])) : (t === 'wind' ? cruise(c) : anyS(c));
     const fb = 60 / V, steps = [];
     if (t === 'fb') {
       steps.push('Fb = 60 ÷ ' + V + ' = ' + B(fmt(fb)) + ' min per NM');
@@ -349,13 +353,12 @@
   function gDescent(c) {
     const t = pick(['vz3', 'vz3', 'tod', 'tod', 'h3', 'tdesc', 'vzp', 'slope']), steps = [];
     if (t === 'vz3') {
-      const gs = c.P ? pick([c.P.approach, c.P.approach + 10, c.P.cruise]) : 10 * ri(6, 18), rl = 5 * gs, ex = (gs * FT_PER_NM_3) / 60;
+      const gs = c.P ? pick(apprList(c).concat([c.P.cruise])) : 10 * ri(6, 18), rl = 5 * gs, ex = (gs * FT_PER_NM_3) / 60;
       steps.push('3° ≈ 5 % → Vz = 5 × GS = 5 × ' + gs + ' = ' + B(rl) + ' ft/min');
       return Object.assign({ q: acTag(c) + '3° glide path, GS ' + B(gs + ' kt') + '.<br>Rate of descent (ft/min)?', unit: 'ft/min', steps }, band(ex, rl, 0.03));
     }
     if (t === 'vzp') {
-      const P = ri(2, 8), gs = c.P ? c.P.cruise : 10 * ri(8, 20), rl = P * gs, ex = (gs * 6076.12 * P) / 100 / 60;
-      const climb = Math.random() < 0.5;
+      const climb = Math.random() < 0.5, P = ri(2, 8), gs = c.P ? (climb ? climbS(c) : c.P.cruise) : 10 * ri(7, 20), rl = P * gs, ex = (gs * 6076.12 * P) / 100 / 60;
       steps.push('Vz = P(%) × GS = ' + P + ' × ' + gs + ' = ' + B(rl) + ' ft/min');
       return Object.assign({ q: acTag(c) + (climb ? 'Climb' : 'Descent') + ' gradient ' + B(P + ' %') + ', GS ' + B(gs + ' kt') + '.<br>Vertical speed (ft/min)?', unit: 'ft/min', steps }, band(ex, rl, 0.03));
     }
@@ -452,7 +455,7 @@
   function gTurn(c) {
     const steps = [];
     if (Math.random() < 0.55) {
-      const T = c.P ? pick([c.P.cruise, c.P.approach]) : pick([60, 70, 80, 90, 100, 110, 120, 140, 150]), rl = T / 10 + 7;
+      const T = c.P ? anyS(c) : pick([60, 70, 80, 90, 100, 110, 120, 140, 150]), rl = T / 10 + 7;
       const ex = deg(Math.atan((T * 0.5144 * rad(3)) / 9.81));
       steps.push('Bank ≈ TAS ÷ 10 + 7 = ' + T / 10 + ' + 7 = ' + B(fmt(rl, 0)) + '°');
       return Object.assign({ q: acTag(c) + 'Rate-one turn at ' + B(T + ' kt') + '.<br>Bank angle (°)?', unit: '°', steps }, band(ex, rl, 0.03, 2));

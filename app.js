@@ -9,12 +9,21 @@
   function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
 
-  const DEFAULT_AC = { id: 'default', name: 'Generic trainer (edit me)', cruise: 110, approach: 70, fuelFlow: 30, fuelUnit: 'L', usable: 150, reserveMin: 30 };
+  const DEFAULT_AC = { id: 'default', name: 'Generic trainer (edit me)', cruise: 110, climb: 75, approach: 70, approaches: [70], fuelFlow: 30, fuelUnit: 'L', usable: 150, reserveMin: 30 };
+  // Built-in aircraft, added on every device unless the user deleted them.
+  const PRESETS = [
+    { id: 'pmentor', name: 'P-Mentor', cruise: 100, climb: 70, approach: 80, approaches: [80, 65, 60], fuelFlow: 17, fuelUnit: 'L', usable: 0, reserveMin: 30 },
+  ];
   let profiles = load('profiles', null) || [DEFAULT_AC];
+  const removedPresets = load('removedPresets', []);
+  PRESETS.forEach((pr) => { if (!profiles.some((p) => p.id === pr.id) && !removedPresets.includes(pr.id)) profiles.push(pr); });
+  const firstPresetRun = !load('presetSelected', false);
+  if (firstPresetRun) save('presetSelected', true);
   let settings = Object.assign({
     mode: 'practice', len: 20, qt: 20, sprint: 120, diff: 1,
     topics: TOPICS.map((t) => t.id), ac: 'default', theme: 'dark',
   }, load('settings', {}));
+  if (firstPresetRun && profiles.some((p) => p.id === 'pmentor')) { settings.ac = 'pmentor'; save('settings', settings); }
   let stats = load('stats', {});      // topicId -> {n, ok, ms}
   let best = load('best', {});        // sprint duration -> best score
 
@@ -306,13 +315,14 @@
   let editing = null;
   function renderAircraft() {
     $('acList').innerHTML = profiles.map((p) =>
-      '<div class="card row" style="justify-content:space-between"><div><b>' + esc(p.name) + '</b><div class="small muted">Cruise ' + p.cruise + ' kt · approach ' + p.approach + ' kt · ' + p.fuelFlow + ' ' + p.fuelUnit + '/h · usable ' + p.usable + ' ' + p.fuelUnit + ' · final reserve ' + p.reserveMin + ' min</div></div>' +
+      '<div class="card row" style="justify-content:space-between"><div><b>' + esc(p.name) + '</b><div class="small muted">Cruise ' + p.cruise + ' kt' + (p.climb ? ' · climb ' + p.climb + ' kt' : '') + ' · approach ' + (p.approaches && p.approaches.length ? p.approaches.join(' / ') : p.approach) + ' kt · ' + p.fuelFlow + ' ' + p.fuelUnit + '/h' + (p.usable ? ' · usable ' + p.usable + ' ' + p.fuelUnit : '') + ' · final reserve ' + p.reserveMin + ' min</div></div>' +
       '<div class="row" style="gap:6px"><button class="btn small" data-edit="' + p.id + '">Edit</button>' + (profiles.length > 1 ? '<button class="btn small danger" data-del="' + p.id + '">Delete</button>' : '') + '</div></div>').join('');
     $('acList').querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => fillForm(profiles.find((p) => p.id === b.dataset.edit)); });
     $('acList').querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = () => {
         if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Tap to confirm'; return; }
         profiles = profiles.filter((p) => p.id !== b.dataset.del); save('profiles', profiles);
+        if (PRESETS.some((x) => x.id === b.dataset.del)) { removedPresets.push(b.dataset.del); save('removedPresets', removedPresets); }
         if (settings.ac === b.dataset.del) { settings.ac = profiles[0].id; save('settings', settings); }
         renderAircraft();
       };
@@ -322,22 +332,26 @@
   function fillForm(p) {
     editing = p ? p.id : null;
     $('acFormTitle').textContent = p ? 'Edit ' + p.name : 'New aircraft';
-    const v = p || { name: '', cruise: '', approach: '', fuelFlow: '', fuelUnit: 'L', usable: '', reserveMin: 30 };
-    $('f_name').value = v.name; $('f_cruise').value = v.cruise; $('f_approach').value = v.approach;
-    $('f_flow').value = v.fuelFlow; $('f_unit').value = v.fuelUnit; $('f_usable').value = v.usable; $('f_res').value = v.reserveMin;
+    const v = p || { name: '', cruise: '', climb: '', approach: '', fuelFlow: '', fuelUnit: 'L', usable: '', reserveMin: 30 };
+    $('f_name').value = v.name; $('f_cruise').value = v.cruise; $('f_climb').value = v.climb || '';
+    $('f_approach').value = v.approaches && v.approaches.length ? v.approaches.join(', ') : v.approach;
+    $('f_flow').value = v.fuelFlow; $('f_unit').value = v.fuelUnit; $('f_usable').value = v.usable || ''; $('f_res').value = v.reserveMin;
     $('acMsg').textContent = '';
     if (p) $('acForm').scrollIntoView({ behavior: 'smooth' });
   }
   $('acNew').onclick = () => fillForm(null);
   $('acSave').onclick = () => {
     const num = (id) => parseFloat(String($(id).value).replace(',', '.'));
-    const p = { name: $('f_name').value.trim(), cruise: Math.round(num('f_cruise')), approach: Math.round(num('f_approach')), fuelFlow: num('f_flow'), fuelUnit: $('f_unit').value, usable: Math.round(num('f_usable')), reserveMin: Math.round(num('f_res')) };
+    const approaches = String($('f_approach').value).split(/[,;/\s]+/).map((x) => Math.round(parseFloat(x))).filter((x) => x > 0);
+    const climb = Math.round(num('f_climb')), usable = Math.round(num('f_usable'));
+    const p = { name: $('f_name').value.trim(), cruise: Math.round(num('f_cruise')), climb: climb > 0 ? climb : 0, approach: approaches[0], approaches, fuelFlow: num('f_flow'), fuelUnit: $('f_unit').value, usable: usable > 0 ? usable : 0, reserveMin: Math.round(num('f_res')) };
     const bad = [];
     if (!p.name) bad.push('name');
     if (!(p.cruise >= 40 && p.cruise <= 600)) bad.push('cruise TAS (40–600 kt)');
-    if (!(p.approach >= 30 && p.approach <= 250)) bad.push('approach speed (30–250 kt)');
+    if (p.climb && !(p.climb >= 30 && p.climb <= 400)) bad.push('climb speed (30–400 kt)');
+    if (!approaches.length || approaches.some((x) => x < 30 || x > 250)) bad.push('approach speed(s) (30–250 kt)');
     if (!(p.fuelFlow > 0)) bad.push('fuel flow');
-    if (!(p.usable > p.fuelFlow * 0.5)) bad.push('usable fuel');
+    if (p.usable && !(p.usable > p.fuelFlow * 0.5)) bad.push('usable fuel');
     if (!(p.reserveMin >= 0 && p.reserveMin <= 120)) bad.push('final reserve (0–120 min)');
     if (bad.length) { $('acMsg').textContent = 'Please check: ' + bad.join(', '); return; }
     if (editing) { p.id = editing; profiles = profiles.map((x) => (x.id === editing ? p : x)); }

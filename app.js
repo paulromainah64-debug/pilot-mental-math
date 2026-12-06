@@ -77,7 +77,7 @@
     if (settings.ac !== 'random' && !profiles.find((p) => p.id === settings.ac)) settings.ac = profiles[0].id;
     sel.value = settings.ac;
     sel.onchange = () => { settings.ac = sel.value; save('settings', settings); };
-    ['Basic', 'Aviation'].forEach((g) => {
+    ['Basic', 'Aviation', 'Planning'].forEach((g) => {
       $('chips' + g).innerHTML = TOPICS.filter((t) => t.group === g).map((t) => {
         const a = accOf(t.id);
         return '<button class="chip' + (settings.topics.includes(t.id) ? ' on' : '') + '" data-t="' + t.id + '">' + t.name + (a !== null ? '<span class="acc">' + a + '%</span>' : '') + '</button>';

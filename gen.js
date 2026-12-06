@@ -491,6 +491,116 @@
     return Object.assign({ q: 'Heading ' + B(hdg(h) + '°') + ', a beacon is ' + B(side) + '. Magnetic bearing to it?', unit: '°', steps }, ang(r));
   }
 
+  // =====================================================================
+  //                 PLANNING (PET, PNR, range, density alt, glide)
+  // =====================================================================
+  function winds(c) {
+    const T = cruise(c), W = c.diff === 0 ? 10 * ri(1, 3) : c.diff === 1 ? 5 * ri(1, 6) : ri(5, 35);
+    const headOut = Math.random() < 0.6;
+    return { T, W, headOut, gso: headOut ? T - W : T + W, gsr: headOut ? T + W : T - W };
+  }
+  const windTxt = (w) => B(w.W + ' kt') + ' ' + (w.headOut ? 'headwind' : 'tailwind') + ' on the way out';
+  function gPetPnr(c) {
+    const w = winds(c), t = pick(c.diff === 0 ? ['gs', 'pet', 'pet', 'pnrT'] : ['gs', 'pet', 'pet', 'pnrT', 'pnrD', 'pnrD']), steps = [];
+    const gsLine = 'GS out = ' + w.T + (w.headOut ? ' − ' : ' + ') + w.W + ' = ' + w.gso + ' kt · GS return = ' + w.T + (w.headOut ? ' + ' : ' − ') + w.W + ' = ' + w.gsr + ' kt';
+    const tag = acTag(c) + 'TAS ' + B(w.T + ' kt') + ', ' + windTxt(w) + '. ';
+    if (t === 'gs') {
+      const out = Math.random() < 0.5, g = out ? w.gso : w.gsr;
+      steps.push('GS = TAS ± wind (headwind −, tailwind +) → ' + B(g) + ' kt');
+      return Object.assign({ q: tag + '<br>Ground speed ' + B(out ? 'outbound' : 'on the return') + ' (kt)?', unit: 'kt', steps }, exact(g));
+    }
+    if (t === 'pet') {
+      const D = c.diff === 0 ? 20 * ri(3, 15) : ri(60, 320), pet = (D * w.gsr) / (w.gso + w.gsr);
+      steps.push(gsLine);
+      steps.push('PET = D × GS return ÷ (GS out + GS return) = ' + D + ' × ' + w.gsr + ' ÷ ' + (w.gso + w.gsr) + ' = ' + B(fmt(pet, 1)) + ' NM from departure');
+      steps.push('Tip: GS out + GS return = 2 × TAS = ' + 2 * w.T);
+      return Object.assign({ q: tag + 'Leg ' + B(D + ' NM') + '.<br>Point of equal time (NM from departure)?', unit: 'NM', steps }, band(pet, pet, 0.03, 1));
+    }
+    const E = c.diff === 0 ? pick([2, 2.5, 3, 3.5, 4]) : pick([1.5, 2, 2.5, 3, 3.5, 4, 4.5]) + (c.diff === 2 ? pick([0, 0.1, 0.2, 0.3]) : 0);
+    const tP = (E * w.gsr) / (w.gso + w.gsr), dP = tP * w.gso;
+    steps.push(gsLine);
+    steps.push('Time to PNR = endurance × GS return ÷ (GS out + GS return) = ' + fmt(E) + ' × ' + w.gsr + ' ÷ ' + (w.gso + w.gsr) + ' = ' + fmt(tP) + ' h = ' + (t === 'pnrT' ? B(fmt(tP * 60, 0) + ' min') : fmt(tP * 60, 0) + ' min'));
+    if (t === 'pnrT') return Object.assign({ q: tag + 'Safe endurance ' + B(hm(E * 60)) + '.<br>Time to the point of no return (min)?', unit: 'min', steps }, band(tP * 60, tP * 60, 0.03, 2));
+    steps.push('PNR distance = time × GS out = ' + fmt(tP) + ' × ' + w.gso + ' = ' + B(fmt(dP, 0)) + ' NM');
+    return Object.assign({ q: tag + 'Safe endurance ' + B(hm(E * 60)) + '.<br>Distance to the point of no return (NM)?', unit: 'NM', steps }, band(dP, dP, 0.03, 2));
+  }
+
+  function gRange(c) {
+    const { F, U, res } = fuel(c), t = pick(['endur', 'range', 'range', 'req', 'reqD']), steps = [];
+    const tag = acTag(c) + 'Fuel flow ' + B(F + ' ' + U + '/h') + '. ';
+    if (t === 'endur' || t === 'range') {
+      const E = c.diff === 0 ? pick([2, 2.5, 3, 3.5, 4, 5]) : pick([1.5, 2, 2.5, 3, 3.2, 3.5, 4, 4.5, 5]);
+      const X = Math.round(E * F);
+      const e = X / F;
+      steps.push('Endurance = usable fuel ÷ FF = ' + X + ' ÷ ' + F + ' = ' + (t === 'endur' ? B(fmt(e) + ' h') : fmt(e) + ' h') + ' (' + hm(e * 60) + ')');
+      if (t === 'endur') return Object.assign({ q: tag + 'Usable fuel ' + B(X + ' ' + U) + '.<br>Endurance (hours, decimal)?', unit: 'h', steps }, exact(e, Math.max(0.05, e * 0.02)));
+      const gs = c.P ? c.P.cruise + pick([-20, -10, 0, 0, 10, 15]) : 10 * ri(8, 16), R = e * gs;
+      steps.push('Range = endurance × GS = ' + fmt(e) + ' × ' + gs + ' = ' + B(fmt(R, 0)) + ' NM');
+      return Object.assign({ q: tag + 'Usable fuel ' + B(X + ' ' + U) + ', GS ' + B(gs + ' kt') + '.<br>Still-air range (NM)?', unit: 'NM', steps }, band(R, R, 0.03, 2));
+    }
+    const r = res || 30;
+    let ft, q;
+    if (t === 'req') { ft = c.diff === 0 ? 30 * ri(1, 6) : 5 * ri(4, 40); q = 'Flight time ' + B(hm(ft)); }
+    else { const gs = cruise(c), D = c.diff === 0 ? 10 * ri(5, 20) : ri(40, 250); ft = (D * 60) / gs; q = 'Leg ' + B(D + ' NM') + ' at GS ' + B(gs + ' kt'); steps.push('Flight time = ' + D + ' × 60 ÷ ' + gs + ' = ' + fmt(ft, 0) + ' min'); }
+    const req = ((ft + r) / 60) * F;
+    steps.push('Fuel required = (flight time + reserve) × FF = (' + fmt(ft, 0) + ' + ' + r + ') min = ' + fmt((ft + r) / 60) + ' h × ' + F + ' = ' + B(fmt(req, 1)) + ' ' + U);
+    return Object.assign({ q: tag + q + ', reserve ' + B(r + ' min') + '.<br>Fuel required?', unit: U, steps }, band(req, req, 0.03, 1));
+  }
+
+  function gDensity(c) {
+    const t = pick(c.diff === 0 ? ['zp', 'zp', 'isa', 'zd'] : ['zp', 'isa', 'zd', 'zd', 'full']), steps = [];
+    const elev = c.diff === 0 ? 100 * ri(0, 30) : 10 * ri(0, 400), qnh = 1013 + (Math.random() < 0.5 ? -1 : 1) * ri(c.diff === 0 ? 2 : 1, 25);
+    const zpOf = (e, q, k) => e + (1013 - q) * k;
+    if (t === 'zp') {
+      const zp = zpOf(elev, qnh, 30);
+      steps.push('ZP = elevation + (1013 − QNH) × 30 = ' + elev + ' + (' + (1013 - qnh) + ') × 30 = ' + B(zp) + ' ft');
+      steps.push(qnh < 1013 ? 'QNH below 1013 → pressure altitude is higher than elevation' : 'QNH above 1013 → pressure altitude is lower than elevation');
+      const o = band(zpOf(elev, qnh, 27), zpOf(elev, qnh, 30), 0, 15); o.ans = zp;
+      return Object.assign({ q: 'Field elevation ' + B(elev + ' ft') + ', QNH ' + B(qnh + ' hPa') + '.<br>Pressure altitude (ft)?', unit: 'ft', steps }, o);
+    }
+    const zp = c.diff === 0 ? 1000 * ri(0, 8) : 100 * ri(0, 90), isa = 15 - (2 * zp) / 1000;
+    if (t === 'isa') {
+      steps.push('ISA = 15 − 2 × ' + fmt(zp / 1000, 1) + ' = ' + B(fmt(isa, 1)) + ' °C');
+      return Object.assign({ q: 'Pressure altitude ' + B(zp + ' ft') + '.<br>ISA temperature (°C)?', unit: '°C', steps }, exact(isa, 0.6));
+    }
+    const oat = Math.round(isa + (c.diff === 0 ? 5 * ri(-2, 6) : ri(-10, 25)));
+    if (t === 'zd') {
+      const zd = zp + 120 * (oat - isa);
+      steps.push('ISA at ' + zp + ' ft = ' + fmt(isa, 1) + ' °C → ISA ' + (oat - isa >= 0 ? '+' : '') + fmt(oat - isa, 1));
+      steps.push('Zd = ZP + 120 × (T − ISA) = ' + zp + ' + 120 × ' + fmt(oat - isa, 1) + ' = ' + B(fmt(zd, 0)) + ' ft');
+      return Object.assign({ q: 'Pressure altitude ' + B(zp + ' ft') + ', OAT ' + B(oat + ' °C') + '.<br>Density altitude (ft)?', unit: 'ft', steps }, exact(zd, 60));
+    }
+    const zp2 = zpOf(elev, qnh, 30), isa2 = 15 - (2 * zp2) / 1000, oat2 = Math.round(isa2 + ri(-5, 25)), zd2 = zp2 + 120 * (oat2 - isa2);
+    steps.push('ZP = ' + elev + ' + (' + (1013 - qnh) + ') × 30 = ' + zp2 + ' ft');
+    steps.push('ISA at ZP = 15 − 2 × ' + fmt(zp2 / 1000, 2) + ' = ' + fmt(isa2, 1) + ' °C → ISA ' + (oat2 - isa2 >= 0 ? '+' : '') + fmt(oat2 - isa2, 1));
+    steps.push('Zd = ' + zp2 + ' + 120 × ' + fmt(oat2 - isa2, 1) + ' = ' + B(fmt(zd2, 0)) + ' ft');
+    const lo = Math.min(zd2, zpOf(elev, qnh, 27) + 120 * (oat2 - (15 - (2 * zpOf(elev, qnh, 27)) / 1000)));
+    const o = { ans: zd2, lo: Math.min(lo, zd2) - 100, hi: Math.max(lo, zd2) + 100 };
+    return Object.assign({ q: 'Field elevation ' + B(elev + ' ft') + ', QNH ' + B(qnh + ' hPa') + ', OAT ' + B(oat2 + ' °C') + '.<br>Density altitude (ft)?', unit: 'ft', steps }, o);
+  }
+
+  function gGlide(c) {
+    const t = pick(['ratio', 'dist', 'dist', 'height']), steps = [];
+    let r, H, D;
+    do {
+      r = c.diff === 0 ? pick([6, 8, 9, 10, 12]) : ri(7, 13);
+      H = c.diff === 0 ? 1000 * ri(1, 8) : 500 * ri(2, 20);
+      D = (H * r) / 6000;
+    } while (c.diff < 2 && Math.abs(D * 2 - Math.round(D * 2)) > 1e-9);
+    if (t === 'ratio') {
+      steps.push('Same units: ' + fmt(D, 2) + ' NM ≈ ' + fmt(D * 6000, 0) + ' ft (1 NM ≈ 6000 ft)');
+      steps.push('Glide ratio = distance ÷ height lost = ' + fmt(D * 6000, 0) + ' ÷ ' + H + ' = ' + B(r));
+      return Object.assign({ q: 'You glided ' + B(fmt(D, 2) + ' NM') + ' and lost ' + B(H + ' ft') + '.<br>Glide ratio?', unit: '', steps }, exact(r, 0.3));
+    }
+    if (t === 'dist') {
+      steps.push('Glide distance = height × ratio ÷ 6000 = ' + H + ' × ' + r + ' ÷ 6000 = ' + B(fmt(D, 1)) + ' NM');
+      return Object.assign({ q: 'Engine failure at ' + B(H + ' ft') + ' above the ground, glide ratio ' + B(r) + '.<br>Glide distance in still air (NM)?', unit: 'NM', steps }, band(D, D, 0.03, 0.2));
+    }
+    const Dn = c.diff === 0 ? ri(2, 8) : pick([2, 3, 4, 5, 6, 7, 8, 9, 10, 12]), h = (Dn * 6000) / r;
+    steps.push('Height = distance × 6000 ÷ ratio = ' + Dn + ' × 6000 ÷ ' + r + ' = ' + B(fmt(h, 0)) + ' ft');
+    return Object.assign({ q: 'A field is ' + B(Dn + ' NM') + ' away, glide ratio ' + B(r) + '.<br>Minimum height to reach it in still air (ft)?', unit: 'ft', steps }, band(h, h, 0.03, 20));
+  }
+
   function runway() {
     const rwy = ri(1, 36), axis = rwy * 10 + pick([-5, 0, 0, 0, 3, 5]);
     return { label: 'Runway ' + String(rwy).padStart(2, '0') + ' (axis ' + hdg(axis) + '°)', axis };
@@ -592,6 +702,10 @@
     { id: 'drift', name: 'Drift', group: 'Aviation', gen: gDrift, tip: 'Max drift = wind × Fb. Then × the clock fraction for the wind angle.' },
     { id: 'turn', name: 'Rate-one turns', group: 'Aviation', gen: gTurn, tip: 'Bank ≈ TAS ÷ 10 + 7. Rate one = 3°/s → 360° in 2 min.' },
     { id: 'alt', name: 'QNH & altimetry', group: 'Aviation', gen: gAlt, tip: '1 hPa ≈ 28 ft. Altitude = FL×100 + (QNH − 1013) × 28. High to low, look out below.' },
+    { id: 'petpnr', name: 'PET & PNR', group: 'Planning', gen: gPetPnr, tip: 'GS = TAS ± wind · PET = D × GSr ÷ (GSo + GSr) · PNR time = endurance × GSr ÷ (GSo + GSr), PNR distance = time × GSo · GSo + GSr = 2 × TAS.' },
+    { id: 'range', name: 'Endurance, range & fuel', group: 'Planning', gen: gRange, tip: 'Endurance (h) = usable fuel ÷ FF · range (NM) = endurance × GS · fuel required = (flight time + reserve) × FF.' },
+    { id: 'density', name: 'Pressure & density altitude', group: 'Planning', gen: gDensity, tip: 'ZP = elevation + (1013 − QNH) × 30 · ISA = 15 − 2 °C/1000 ft · Zd = ZP + 120 × (OAT − ISA).' },
+    { id: 'glide', name: 'Glide', group: 'Planning', gen: gGlide, tip: 'Glide ratio = distance ÷ height (same units) · glide distance (NM) = height (ft) × ratio ÷ 6000 · height = NM × 6000 ÷ ratio.' },
   ];
 
   function generate(topicId, ctx) {

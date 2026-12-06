@@ -7,9 +7,10 @@ Quick mental-math drills for pilots, made for a phone or tablet in the cockpit.
 ## Features
 
 - **Questions are generated at random**, so you rarely see the same one twice.
-- **18 topics** that you can switch on or off:
+- **24 topics** that you can switch on or off:
   - **Basic maths:** times tables, addition, subtraction, multiplication tricks (×11, ×5, ×9, ×25, squares ending in 5, near 100…), division (÷3, ÷6, ÷1.5, ÷25…), percentages and factors (×0.8, ÷0.8…), time (decimal hours, ETA).
-  - **Aviation:** unit conversions, time/speed/distance (base factor), fuel planning (fuel used, endurance, holding time before diverting), IAS → TAS and ISA, descent (rate of descent, top of descent, height on a 3° path, slopes), the 1 in 60 rule, wind components (clock method and thirds method), drift, rate-one turns, QNH and altimetry.
+  - **Aviation:** unit conversions, time/speed/distance (base factor), fuel planning (fuel used, endurance, holding time before diverting), IAS → TAS and ISA, descent (rate of descent, top of descent, height on a 3° path, slopes), the 1 in 60 rule, wind components (clock method and thirds method), drift, rate-one turns, QNH and altimetry, heading arithmetic.
+  - **Planning formulas:** PET and PNR, endurance / range / fuel required, pressure and density altitude, glide ratio and glide distance.
 - **Three modes:**
   - **Practice:** no clock.
   - **Timed:** a countdown on every question.

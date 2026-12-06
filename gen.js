@@ -430,6 +430,67 @@
     return Object.assign({ q, unit: '°', steps }, o);
   }
 
+  // ---------- heading arithmetic ----------
+  const norm = (h) => ((Math.round(h) % 360) + 360) % 360;
+  function gHdg(c) {
+    const step = [10, 5, 1][c.diff];
+    const H = () => { const h = step * ri(1, 360 / step); return h === 0 ? 360 : h; };
+    const pool = [['recip', 'recip', 'rwy', 'turn', 'turn', 'between'],
+      ['recip', 'rwy', 'turn', 'turn', 'short', 'between', 'var'],
+      ['recip', 'turn', 'short', 'short', 'between', 'var', 'var', 'brg']][c.diff];
+    const t = pick(pool), steps = [];
+    const ang = (v) => { const o = exact(v, 0); o.angle = true; return o; };
+    if (t === 'recip') {
+      const h = H(), r = norm(h + 180);
+      steps.push(h < 180 ? hdg(h) + ' is below 180 → + 180 = ' + B(hdg(r)) : hdg(h) + ' is above 180 → − 180 = ' + B(hdg(r)));
+      if (h < 160 || h >= 200) steps.push('Quick trick: ' + (h < 180 ? '+ 200 then − 20' : '− 200 then + 20') + ' → ' + hdg(h) + (h < 180 ? ' + 200 = ' + String(h + 200).padStart(3, '0') + ', − 20' : ' − 200 = ' + String(h - 200).padStart(3, '0') + ', + 20') + ' = ' + hdg(r));
+      return Object.assign({ q: 'Reciprocal of ' + B(hdg(h) + '°') + '?', unit: '°', steps }, ang(r));
+    }
+    if (t === 'rwy') {
+      const n = ri(1, 36), r = n > 18 ? n - 18 : n + 18;
+      steps.push('Runway numbers: ± 18 → ' + String(n).padStart(2, '0') + (n > 18 ? ' − 18' : ' + 18') + ' = ' + B(String(r).padStart(2, '0')));
+      return Object.assign({ q: 'Runway ' + B(String(n).padStart(2, '0')) + '. Number of the opposite runway?', unit: '', steps }, exact(r));
+    }
+    if (t === 'turn') {
+      const h = H(), d = step * ri(Math.ceil(20 / step), Math.floor(170 / step)), right = Math.random() < 0.5;
+      let raw = right ? h + d : h - d;
+      const r = norm(raw);
+      steps.push(raw > 360 || raw <= 0
+        ? hdg(h) + (right ? ' + ' : ' − ') + d + ' = ' + raw + (raw > 360 ? ' → past 360, − 360' : ' → below 0, + 360') + ' = ' + B(hdg(r))
+        : hdg(h) + (right ? ' + ' : ' − ') + d + ' = ' + B(hdg(r)));
+      return Object.assign({ q: 'Heading ' + B(hdg(h) + '°') + ', turn ' + B((right ? 'right ' : 'left ') + d + '°') + '. New heading?', unit: '°', steps }, ang(r));
+    }
+    if (t === 'short') {
+      let from, to, d;
+      do { from = H(); to = H(); d = ((to - from + 540) % 360) - 180; } while (Math.abs(d) < 10 || Math.abs(d) > 175);
+      const right = d > 0;
+      steps.push('Difference = ' + hdg(to) + ' − ' + hdg(from) + (Math.abs(to - from) > 180 ? ', across 360' : '') + ' → ' + Math.abs(d) + '° ' + (right ? 'right' : 'left') + ' (the other way would be ' + (360 - Math.abs(d)) + '°)');
+      steps.push('Answer ' + B((right ? '+' : '−') + Math.abs(d)));
+      return Object.assign({ q: 'From heading ' + B(hdg(from) + '°') + ' to ' + B(hdg(to) + '°') + '. Shortest turn? <small>(right = +, left = −)</small>', unit: '°', steps }, exact(d));
+    }
+    if (t === 'between') {
+      let a, b, d;
+      do { a = H(); b = H(); d = Math.abs(((b - a + 540) % 360) - 180); } while (d < 5 || d > 175);
+      const runwayQ = Math.random() < 0.5;
+      const raw = Math.abs(a - b);
+      steps.push(raw > 180
+        ? 'Larger − smaller = ' + raw + ' → more than 180, so 360 − ' + raw + ' = ' + B(d + '°')
+        : 'Larger − smaller: ' + hdg(Math.max(a, b)) + ' − ' + hdg(Math.min(a, b)) + ' = ' + B(d + '°'));
+      return Object.assign({ q: (runwayQ ? 'Runway axis ' + B(hdg(a) + '°') + ', wind from ' + B(hdg(b) + '°') + '. Angle between wind and runway?' : 'Heading ' + B(hdg(a) + '°') + ', wind from ' + B(hdg(b) + '°') + '. Angle off the nose?'), unit: '°', steps }, exact(d));
+    }
+    if (t === 'var') {
+      const tr = H(), v = c.diff === 2 ? ri(1, 15) : ri(1, 5), east = Math.random() < 0.6, toMag = Math.random() < 0.6;
+      const r = toMag ? norm(east ? tr - v : tr + v) : norm(east ? tr + v : tr - v);
+      steps.push('“East is least, west is best”: magnetic = true ' + (east ? '− east' : '+ west') + ' variation');
+      steps.push(toMag ? hdg(tr) + (east ? ' − ' : ' + ') + v + ' = ' + B(hdg(r)) : 'Going back to true: do the opposite → ' + hdg(tr) + (east ? ' + ' : ' − ') + v + ' = ' + B(hdg(r)));
+      return Object.assign({ q: (toMag ? 'True track ' : 'Magnetic track ') + B(hdg(tr) + '°') + ', variation ' + B(v + '° ' + (east ? 'E' : 'W')) + '. ' + (toMag ? 'Magnetic' : 'True') + ' track?', unit: '°', steps }, ang(r));
+    }
+    const h = H(), rel = 5 * ri(2, 34), r = norm(h + rel);
+    const side = rel <= 180 ? rel + '° right of the nose' : (360 - rel) + '° left of the nose';
+    steps.push('Bearing = heading ' + (rel <= 180 ? '+ ' + rel : '− ' + (360 - rel)) + ' = ' + B(hdg(r)));
+    return Object.assign({ q: 'Heading ' + B(hdg(h) + '°') + ', a beacon is ' + B(side) + '. Magnetic bearing to it?', unit: '°', steps }, ang(r));
+  }
+
   function runway() {
     const rwy = ri(1, 36), axis = rwy * 10 + pick([-5, 0, 0, 0, 3, 5]);
     return { label: 'Runway ' + String(rwy).padStart(2, '0') + ' (axis ' + hdg(axis) + '°)', axis };
@@ -525,6 +586,7 @@
     { id: 'tas', name: 'IAS → TAS, ISA', group: 'Aviation', gen: gTas, tip: 'TAS: +1 % per 600 ft, ±1 % per 5 °C from ISA. ISA = 15 − 2 °C per 1000 ft.' },
     { id: 'descent', name: 'Descent, slopes, 3° path', group: 'Aviation', gen: gDescent, tip: 'Vz = P(%) × GS (3° ≈ 5 %) · TOD = ΔFL ÷ 3 · height on 3° = 300 × NM · °→% ×1.7 · %→° ×0.6.' },
     { id: 'r160', name: '1 in 60 rule', group: 'Aviation', gen: g160, tip: 'Error (°) = XTE × 60 ÷ distance flown. Correction = drift + closing angle (halfway: 2 × drift).' },
+    { id: 'hdgmath', name: 'Heading arithmetic', group: 'Aviation', gen: gHdg, tip: 'Reciprocal ± 180 (trick: ± 200 ∓ 20) · runway ± 18 · past 360 subtract 360, below 0 add 360 · variation: east is least, west is best.' },
     { id: 'windclock', name: 'Wind — clock method', group: 'Aviation', gen: gWindClock, tip: 'Crosswind: 15° = 1/4, 30° = 1/2, 45° = 3/4, 60°+ = all. Headwind: same with (90° − angle).' },
     { id: 'windthirds', name: 'Wind — thirds method', group: 'Aviation', gen: gWindThirds, tip: '0–30°: cross 1/3, eff. 3/3 · 30–60°: 2/3 & 2/3 · 60–90°: 3/3 & 1/3. Behind the wing → tailwind.' },
     { id: 'drift', name: 'Drift', group: 'Aviation', gen: gDrift, tip: 'Max drift = wind × Fb. Then × the clock fraction for the wind angle.' },

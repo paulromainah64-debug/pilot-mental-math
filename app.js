@@ -419,6 +419,10 @@
 
   // ---------- init ----------
   settings.topics = settings.topics.filter((id) => TOPICS.some((t) => t.id === id));
+  // New topics added in an update are switched on automatically (once).
+  const known = load('knownTopics', null);
+  if (known) TOPICS.forEach((t) => { if (!known.includes(t.id) && !settings.topics.includes(t.id)) settings.topics.push(t.id); });
+  save('knownTopics', TOPICS.map((t) => t.id));
   if (!Array.isArray(settings.tables)) settings.tables = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   applyTheme();
   show('home');
